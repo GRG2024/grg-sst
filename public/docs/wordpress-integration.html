@@ -1,0 +1,77 @@
+<!--
+  GRG SST — WordPress Integration Guide
+  ======================================
+
+  STAP 1: Plak dit in je WordPress theme header (Appearance > Theme Editor > header.php)
+          of gebruik een plugin zoals "Insert Headers and Footers"
+          Plaats het vlak voor </head>
+-->
+
+<!-- GRG SST Tracking Pixel -->
+<script src="https://YOUR-SST-DOMAIN.com/js/grg-sst.js"
+        data-endpoint="https://YOUR-SST-DOMAIN.com/api/events"></script>
+
+<!--
+  Dat is alles! Het script doet automatisch:
+
+  ✅ Vangt UTM params + click IDs op (gclid, fbclid, ttclid, epik)
+  ✅ Slaat attributie op in first-party cookie (365 dagen)
+  ✅ Stuurt automatisch page_view events
+  ✅ Hookt in op ALLE form submissions (inclusief HTML Forms plugin)
+  ✅ Stuurt generate_lead event bij form submit met:
+     - Formulier data (niet-PII velden)
+     - Email/telefoon (wordt server-side gehasht)
+     - Volledige attributie data (welke ad, welke campagne)
+     - Click IDs (gclid, fbc, fbp, ttclid, epik)
+
+  STAP 2: Vervang YOUR-SST-DOMAIN.com met je echte domein
+          (na deployment op Laravel Forge)
+
+  STAP 3 (optioneel): Als je een formulier NIET wilt tracken,
+          voeg data-grg-ignore toe aan het form element:
+
+          <form data-grg-ignore>...</form>
+
+  === TEST LOKAAL ===
+
+  Voor lokaal testen, gebruik:
+  <script src="http://localhost:8000/js/grg-sst.js"
+          data-endpoint="http://localhost:8000/api/events"></script>
+
+  === HANDMATIG EVENTS STUREN ===
+
+  Je kunt ook custom events sturen vanuit JavaScript:
+
+  // Productweergave
+  grgSST.track('view_item', {
+    content_name: 'LEDRope Pro PIR Detector',
+    content_ids: ['PIR-001'],
+    value: 29.95,
+    currency: 'EUR'
+  });
+
+  // Toevoegen aan winkelwagen
+  grgSST.track('add_to_cart', {
+    content_name: 'LEDRope Pro PIR Detector',
+    content_ids: ['PIR-001'],
+    value: 29.95,
+    currency: 'EUR'
+  });
+
+  // Aankoop
+  grgSST.track('purchase', {
+    content_ids: ['PIR-001', 'LED-STRIP-5M'],
+    value: 79.90,
+    currency: 'EUR',
+    num_items: 2
+  }, {
+    email: 'klant@voorbeeld.nl'  // wordt server-side gehasht
+  });
+
+  === ATTRIBUTIE CHECKEN ===
+
+  In de browser console kun je checken:
+  grgSST.getAttribution()   // toont first-touch en last-touch data
+  grgSST.getClientId()      // toont de client ID
+
+-->

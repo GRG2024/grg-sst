@@ -1,0 +1,134 @@
+<?php
+
+namespace App\Connectors;
+
+use App\DTOs\DispatchResult;
+use App\Models\Event;
+
+class MetaConnector extends ConnectorBase
+{
+    private const API_VERSION = 'v21.0';
+
+    public function send(Event $event): DispatchResult
+    {
+        $settings = $this->settings();
+
+        $url = "https://graph.facebook.com/" . self::API_VERSION . "/{$settings['pixel_id']}/events";
+
+        $response = $this->http()->withToken($settings['access_token'])->post($url, [
+            'data' => [
+                $this->mapEvent($event),
+            ],
+        ]);
+
+        if ($response->successful()) {
+            return DispatchResult::success($response->status(), $response->body());
+        }
+
+        return DispatchResult::failure($response->status(), $response->body());
+    }
+
+    public static function settingsRules(): array
+    {
+        return [
+            'pixel_id' => ['required', 'string'],
+            'access_token' => ['required', 'string'],
+        ];
+    }
+
+    private function mapEvent(Event $event): array
+    {
+        $properties = $event->payload['properties'] ?? [];
+        $userData = $event->payload['user_data'] ?? [];
+
+        $mapped = [
+            'event_name' => $this->mapEventName($event->event_name),
+            'event_time' => $event->received_at->timestamp,
+            'action_source' => 'website',
+            'user_data' => $this->mapUserData($userData, $event),
+        ];
+
+        if (isset($properties['page_url'])) {
+            $mapped['event_source_url'] = $properties['page_url'];
+        }
+
+        $customData = $this->mapCustomData($properties);
+        if (!empty($customData)) {
+            $mapped['custom_data'] = $customData;
+        }
+
+        return $mapped;
+    }
+
+    private function mapEventName(string $name): string
+    {
+        // Map common event names to Meta's standard events
+        return match ($name) {
+            'page_view' => 'PageView',
+            'purchase' => 'Purchase',
+            'add_to_cart' => 'AddToCart',
+            'begin_checkout' => 'InitiateCheckout',
+            'view_item' => 'ViewContent',
+            'add_payment_info' => 'AddPaymentInfo',
+            'sign_up' => 'CompleteRegistration',
+            'search' => 'Search',
+            'add_to_wishlist' => 'AddToWishlist',
+            'generate_lead' => 'Lead',
+            default => $name,
+        };
+    }
+
+    private function mapUserData(array $userData, Event $event): array
+    {
+        $mapped = [];
+
+        // Already hashed by EventNormalizer
+        if (isset($userData['email'])) {
+            $mapped['em'] = [$userData['email']];
+        }
+        if (isset($userData['phone'])) {
+            $mapped['ph'] = [$userData['phone']];
+        }
+
+        // IP and UA are sent unhashed to Meta (they expect raw values)
+        // But we only have hashes — Meta also accepts hashed values for em/ph
+        // For IP/UA, we pass them if available in the original request context
+        // Since we only store hashes, we skip client_ip_address and client_user_agent
+
+        // Facebook click ID and browser ID (passed through from client)
+        if (isset($userData['fbc'])) {
+            $mapped['fbc'] = $userData['fbc'];
+        }
+        if (isset($userData['fbp'])) {
+            $mapped['fbp'] = $userData['fbp'];
+        }
+
+        return $mapped;
+    }
+
+    private function mapCustomData(array $properties): array
+    {
+        $custom = [];
+
+        if (isset($properties['value'])) {
+            $custom['value'] = $properties['value'];
+        }
+        if (isset($properties['currency'])) {
+            $custom['currency'] = $properties['currency'];
+        }
+        if (isset($properties['content_name'])) {
+            $custom['content_name'] = $properties['content_name'];
+        }
+        if (isset($properties['content_ids'])) {
+            $custom['content_ids'] = $properties['content_ids'];
+        }
+        if (isset($properties['content_type'])) {
+            $custom['content_type'] = $properties['content_type'];
+        }
+        if (isset($properties['num_items'])) {
+            $custom['num_items'] = $properties['num_items'];
+        }
+
+        return $custom;
+    }
+}
