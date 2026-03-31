@@ -109,6 +109,7 @@ class MetaConnector extends ConnectorBase
     private function mapCustomData(array $properties): array
     {
         $custom = [];
+        $items = $properties['items'] ?? [];
 
         if (isset($properties['value'])) {
             $custom['value'] = $properties['value'];
@@ -119,14 +120,41 @@ class MetaConnector extends ConnectorBase
         if (isset($properties['content_name'])) {
             $custom['content_name'] = $properties['content_name'];
         }
-        if (isset($properties['content_ids'])) {
-            $custom['content_ids'] = $properties['content_ids'];
-        }
         if (isset($properties['content_type'])) {
             $custom['content_type'] = $properties['content_type'];
         }
+
+        // contents array (Meta CAPI format)
+        if (isset($properties['contents']) && is_array($properties['contents'])) {
+            $custom['contents'] = $properties['contents'];
+        } elseif (!empty($items)) {
+            $custom['contents'] = array_map(fn ($item) => [
+                'id' => (string) ($item['item_id'] ?? $item['sku'] ?? ''),
+                'quantity' => (int) ($item['quantity'] ?? 1),
+                'item_price' => (float) ($item['price'] ?? 0),
+            ], $items);
+        }
+
+        // content_ids
+        if (isset($properties['content_ids']) && is_array($properties['content_ids'])) {
+            $custom['content_ids'] = $properties['content_ids'];
+        } elseif (!empty($items)) {
+            $custom['content_ids'] = array_map(
+                fn ($item) => (string) ($item['item_id'] ?? $item['sku'] ?? ''),
+                $items
+            );
+        }
+
+        // num_items
         if (isset($properties['num_items'])) {
             $custom['num_items'] = $properties['num_items'];
+        } elseif (!empty($items)) {
+            $custom['num_items'] = array_sum(array_column($items, 'quantity'));
+        }
+
+        // order_id for deduplication
+        if (isset($properties['transaction_id'])) {
+            $custom['order_id'] = $properties['transaction_id'];
         }
 
         return $custom;

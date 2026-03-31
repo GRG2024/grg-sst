@@ -13,6 +13,7 @@ class EventDispatch extends Model
         'status',
         'status_code',
         'response_body',
+        'error_message',
         'attempts',
         'dispatched_at',
     ];

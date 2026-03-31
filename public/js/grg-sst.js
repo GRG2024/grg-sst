@@ -6,21 +6,47 @@
  * 2. Store attribution in a first-party cookie (survives ad blockers)
  * 3. Auto-track page views
  * 4. Hook into form submissions and send lead events with full attribution
+ * 5. Server-side cookie sync for ITP bypass (Safari 400-day cookies)
  *
  * Usage:
+ *   <script src="https://t.example.com/js/grg-sst.js"
+ *           data-token="YOUR_SITE_TOKEN"
+ *           async></script>
+ *
+ * Legacy (explicit endpoint):
  *   <script src="https://your-sst-domain.com/js/grg-sst.js"
- *           data-endpoint="https://your-sst-domain.com/api/events"></script>
+ *           data-endpoint="https://your-sst-domain.com/api/events"
+ *           data-site-token="YOUR_SITE_TOKEN"></script>
  */
 (function () {
   'use strict';
 
   // --- Config ---
   var script = document.currentScript;
+  var SITE_TOKEN = script && (script.getAttribute('data-token') || script.getAttribute('data-site-token'));
   var ENDPOINT = script && script.getAttribute('data-endpoint');
+  var BASE_URL = '';
+
+  // Auto-derive endpoint from script src if data-token is used
+  if (!ENDPOINT && SITE_TOKEN && script && script.src) {
+    try {
+      var u = new URL(script.src);
+      BASE_URL = u.origin;
+      ENDPOINT = BASE_URL + '/api/events';
+    } catch (e) { /* ignore */ }
+  }
+
   if (!ENDPOINT) {
-    console.warn('[GRG SST] Missing data-endpoint attribute on script tag.');
+    console.warn('[GRG SST] Missing data-token or data-endpoint attribute.');
     return;
   }
+  if (!SITE_TOKEN) {
+    console.warn('[GRG SST] Missing data-token attribute on script tag.');
+    return;
+  }
+
+  // Append site token to endpoint URL
+  ENDPOINT += (ENDPOINT.indexOf('?') === -1 ? '?' : '&') + 'site_token=' + encodeURIComponent(SITE_TOKEN);
 
   var COOKIE_NAME = '_grg_attr';
   var CLIENT_COOKIE = '_grg_cid';
@@ -65,6 +91,25 @@
   if (!clientId) {
     clientId = generateClientId();
     setCookie(CLIENT_COOKIE, clientId, COOKIE_DAYS);
+  }
+
+  // --- Cookie Sync (ITP bypass) ---
+  // If server hasn't set cookies yet, trigger a sync request
+  // This sets HttpOnly server cookies that survive Safari ITP (400 days)
+  function cookieSync() {
+    if (getCookie('__grg_ss')) return; // Already synced
+    if (!BASE_URL) return; // Need base URL for sync endpoint
+
+    var syncUrl = BASE_URL + '/c/sync?t=' + encodeURIComponent(SITE_TOKEN) + '&_=' + Date.now();
+
+    // Use fetch with credentials to send and receive cookies
+    if (window.fetch) {
+      fetch(syncUrl, { method: 'GET', credentials: 'include', mode: 'cors' }).catch(function () {});
+    } else {
+      // Fallback: image pixel (cookies still sent via img request)
+      var img = new Image();
+      img.src = syncUrl;
+    }
   }
 
   // --- Attribution capture ---
@@ -220,6 +265,9 @@
 
   // --- Initialize ---
   captureAttribution();
+
+  // Cookie sync (ITP bypass)
+  cookieSync();
 
   // Auto page view
   sendEvent('page_view', {});

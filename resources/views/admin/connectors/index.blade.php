@@ -2,55 +2,72 @@
 @section('title', 'Connectors')
 
 @section('content')
-    <div class="flex items-center justify-between mb-6">
-        <h1 class="text-2xl font-bold">Connectors</h1>
-        <a href="{{ route('admin.connectors.create') }}"
-           class="inline-flex items-center px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700">
-            Add Connector
-        </a>
+    <div class="flex flex-wrap items-end justify-between gap-4 mb-8">
+        <div>
+            <h1 class="text-2xl/8 font-semibold text-white sm:text-xl/8">Connectors</h1>
+            <p class="mt-2 text-sm/6 text-zinc-400">Manage data connectors for the current site.</p>
+        </div>
+        <div class="flex items-center gap-3">
+            <a href="{{ route('admin.connectors.ga4-setup') }}"
+               class="inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 px-3.5 py-2.5 text-sm/6 font-semibold text-zinc-300 hover:bg-white/5">
+                GA4 Auto-Setup
+            </a>
+            <a href="{{ route('admin.connectors.create') }}"
+               class="inline-flex items-center justify-center gap-2 rounded-lg bg-white px-3.5 py-2.5 text-sm/6 font-semibold text-zinc-950 shadow-sm hover:bg-zinc-200">
+                Add connector
+            </a>
+        </div>
     </div>
 
-    <div class="bg-white shadow rounded-lg overflow-hidden">
-        <table class="min-w-full divide-y divide-gray-200">
-            <thead class="bg-gray-50">
-                <tr>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Slug</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Driver</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Dispatches</th>
-                    <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-                </tr>
-            </thead>
-            <tbody class="divide-y divide-gray-200">
-                @forelse($connectors as $connector)
-                    <tr>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">{{ $connector->name }}</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ $connector->slug }}</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ class_basename($connector->driver) }}</td>
-                        <td class="px-6 py-4 whitespace-nowrap">
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium {{ $connector->is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800' }}">
-                                {{ $connector->is_active ? 'Active' : 'Inactive' }}
-                            </span>
-                        </td>
-                        <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{{ $connector->dispatches_count }}</td>
-                        <td class="px-6 py-4 whitespace-nowrap text-right text-sm space-x-2">
-                            <a href="{{ route('admin.connectors.edit', $connector) }}" class="text-indigo-600 hover:text-indigo-900">Edit</a>
-                            <form action="{{ route('admin.connectors.toggle', $connector) }}" method="POST" class="inline">
-                                @csrf
-                                @method('PATCH')
-                                <button type="submit" class="text-{{ $connector->is_active ? 'red' : 'green' }}-600 hover:text-{{ $connector->is_active ? 'red' : 'green' }}-900">
-                                    {{ $connector->is_active ? 'Disable' : 'Enable' }}
-                                </button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr>
-                        <td colspan="6" class="px-6 py-12 text-center text-sm text-gray-500">No connectors configured yet.</td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
+    <div class="flow-root">
+        <div class="-mx-[--gutter] overflow-x-auto whitespace-nowrap">
+            <div class="inline-block min-w-full align-middle">
+                <table class="min-w-full text-left text-sm/6 text-zinc-200">
+                    <thead class="text-zinc-400">
+                        <tr>
+                            <th class="border-b border-white/10 px-4 py-2 font-medium">Name</th>
+                            <th class="border-b border-white/10 px-4 py-2 font-medium">Slug</th>
+                            <th class="border-b border-white/10 px-4 py-2 font-medium">Driver</th>
+                            <th class="border-b border-white/10 px-4 py-2 font-medium">Status</th>
+                            <th class="border-b border-white/10 px-4 py-2 font-medium">Dispatches</th>
+                            <th class="border-b border-white/10 px-4 py-2 font-medium text-right">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @forelse($connectors as $connector)
+                            <tr>
+                                <td class="border-b border-white/5 px-4 py-4 font-medium text-white">{{ $connector->name }}</td>
+                                <td class="border-b border-white/5 px-4 py-4 text-zinc-400">{{ $connector->slug }}</td>
+                                <td class="border-b border-white/5 px-4 py-4 text-zinc-400">{{ class_basename($connector->driver) }}</td>
+                                <td class="border-b border-white/5 px-4 py-4">
+                                    @if($connector->is_active)
+                                        <span class="inline-flex items-center gap-x-1.5 rounded-md bg-emerald-500/20 px-1.5 py-0.5 text-sm/5 font-medium text-emerald-400 sm:text-xs/5">Active</span>
+                                    @else
+                                        <span class="inline-flex items-center gap-x-1.5 rounded-md bg-white/10 px-1.5 py-0.5 text-sm/5 font-medium text-zinc-400 sm:text-xs/5">Inactive</span>
+                                    @endif
+                                </td>
+                                <td class="border-b border-white/5 px-4 py-4 text-zinc-400">{{ $connector->dispatches_count }}</td>
+                                <td class="border-b border-white/5 px-4 py-4 text-right">
+                                    <div class="flex items-center justify-end gap-4">
+                                        <a href="{{ route('admin.connectors.edit', $connector) }}" class="text-sm/6 font-medium text-zinc-400 hover:text-zinc-200">Edit</a>
+                                        <form action="{{ route('admin.connectors.toggle', $connector) }}" method="POST">
+                                            @csrf
+                                            @method('PATCH')
+                                            <button type="submit" class="text-sm/6 font-medium {{ $connector->is_active ? 'text-red-400 hover:text-red-300' : 'text-emerald-400 hover:text-emerald-300' }}">
+                                                {{ $connector->is_active ? 'Disable' : 'Enable' }}
+                                            </button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="6" class="px-4 py-12 text-center text-sm text-zinc-500">No connectors configured yet.</td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
     </div>
 @endsection

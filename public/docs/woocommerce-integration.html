@@ -1,0 +1,223 @@
+<!--
+  GRG SST — WooCommerce Integratie Gids
+  ======================================
+
+  STAP 1: Plak het tracking pixel + WooCommerce extensie in je theme header
+          (Appearance > Theme Editor > header.php) of gebruik "Insert Headers and Footers" plugin
+          Plaats het vlak voor </head>
+-->
+
+<!-- GRG SST Pixel + WooCommerce -->
+<script src="https://YOUR-SST-DOMAIN.com/js/grg-sst.js"
+        data-endpoint="https://YOUR-SST-DOMAIN.com/api/events"
+        data-site-token="YOUR_SITE_TOKEN"></script>
+<script src="https://YOUR-SST-DOMAIN.com/js/grg-sst-woocommerce.js" defer></script>
+
+<!--
+  STAP 2: Vervang YOUR-SST-DOMAIN.com met je SST domein (bijv. sst.grg.events)
+  STAP 3: Vervang YOUR_SITE_TOKEN met de token uit Admin > Sites
+
+  STAP 4: Plak onderstaande PHP code in je functions.php
+          (Appearance > Theme Editor > functions.php)
+          OF gebruik de "Code Snippets" plugin
+
+  === PHP CODE VOOR functions.php ===
+  Kopieer alles tussen de PHP tags hieronder:
+-->
+
+<!--
+<?php
+/**
+ * GRG SST — WooCommerce Ecommerce Tracking
+ *
+ * Zet product- en orderdata klaar als window.grgWooData
+ * zodat grg-sst-woocommerce.js de juiste events kan sturen.
+ *
+ * Tracked automatisch:
+ * - view_item (productpagina bekeken)
+ * - add_to_cart (product toegevoegd aan winkelwagen)
+ * - begin_checkout (checkout pagina geopend)
+ * - purchase (bestelling afgerond)
+ */
+
+// Helper: haal eerste productcategorie op
+function grg_sst_get_product_category( $product_id ) {
+    $terms = get_the_terms( $product_id, 'product_cat' );
+    return ( $terms && ! is_wp_error( $terms ) ) ? $terms[0]->name : '';
+}
+
+// Helper: bouw item array voor een product
+function grg_sst_build_item( $product, $quantity = 1 ) {
+    return array(
+        'item_id'       => (string) $product->get_id(),
+        'item_name'     => $product->get_name(),
+        'price'         => (float) $product->get_price(),
+        'quantity'      => (int) $quantity,
+        'item_category' => grg_sst_get_product_category( $product->get_id() ),
+        'sku'           => $product->get_sku() ?: (string) $product->get_id(),
+    );
+}
+
+// --- Productpagina: view_item ---
+add_action( 'wp_footer', function () {
+    if ( ! function_exists( 'is_product' ) || ! is_product() ) return;
+
+    global $product;
+    if ( ! $product ) return;
+
+    $data = array(
+        'page_type' => 'product',
+        'currency'  => get_woocommerce_currency(),
+        'items'     => array( grg_sst_build_item( $product ) ),
+    );
+
+    echo '<script>window.grgWooData=' . wp_json_encode( $data ) . ';</script>';
+} );
+
+// --- Checkout pagina: begin_checkout ---
+add_action( 'wp_footer', function () {
+    if ( ! function_exists( 'is_checkout' ) || ! is_checkout() || is_order_received_page() ) return;
+    if ( ! WC()->cart ) return;
+
+    $items = array();
+    foreach ( WC()->cart->get_cart() as $cart_item ) {
+        $product = $cart_item['data'];
+        if ( $product ) {
+            $items[] = grg_sst_build_item( $product, $cart_item['quantity'] );
+        }
+    }
+
+    $data = array(
+        'page_type' => 'checkout',
+        'currency'  => get_woocommerce_currency(),
+        'value'     => (float) WC()->cart->get_total( 'edit' ),
+        'items'     => $items,
+    );
+
+    echo '<script>window.grgWooData=' . wp_json_encode( $data ) . ';</script>';
+} );
+
+// --- Bedankpagina: purchase ---
+add_action( 'woocommerce_thankyou', function ( $order_id ) {
+    $order = wc_get_order( $order_id );
+    if ( ! $order ) return;
+
+    $items = array();
+    foreach ( $order->get_items() as $item ) {
+        $product = $item->get_product();
+        $items[] = array(
+            'item_id'       => (string) ( $product ? $product->get_id() : $item->get_product_id() ),
+            'item_name'     => $item->get_name(),
+            'price'         => (float) $order->get_item_total( $item, false, true ),
+            'quantity'      => (int) $item->get_quantity(),
+            'item_category' => grg_sst_get_product_category( $item->get_product_id() ),
+            'sku'           => $product ? ( $product->get_sku() ?: (string) $product->get_id() ) : (string) $item->get_product_id(),
+        );
+    }
+
+    $data = array(
+        'page_type'      => 'thankyou',
+        'currency'       => $order->get_currency(),
+        'transaction_id' => (string) $order->get_id(),
+        'value'          => (float) $order->get_total(),
+        'tax'            => (float) $order->get_total_tax(),
+        'shipping'       => (float) $order->get_shipping_total(),
+        'coupon'         => implode( ',', $order->get_coupon_codes() ),
+        'items'          => $items,
+        'user_data'      => array(),
+    );
+
+    if ( $order->get_billing_email() ) {
+        $data['user_data']['email'] = $order->get_billing_email();
+    }
+    if ( $order->get_billing_phone() ) {
+        $data['user_data']['phone'] = $order->get_billing_phone();
+    }
+
+    echo '<script>window.grgWooData=' . wp_json_encode( $data ) . ';</script>';
+}, 10, 1 );
+
+// --- Add to cart: niet-AJAX redirect ---
+add_action( 'woocommerce_add_to_cart', function ( $cart_item_key, $product_id, $quantity ) {
+    $product = wc_get_product( $product_id );
+    if ( ! $product ) return;
+
+    WC()->session->set( 'grg_sst_added_to_cart', array(
+        'item_id'       => (string) $product->get_id(),
+        'item_name'     => $product->get_name(),
+        'price'         => (float) $product->get_price(),
+        'quantity'      => (int) $quantity,
+        'item_category' => grg_sst_get_product_category( $product_id ),
+        'sku'           => $product->get_sku() ?: (string) $product->get_id(),
+    ) );
+}, 10, 3 );
+
+// Output add-to-cart data als er een redirect was (non-AJAX)
+add_action( 'wp_footer', function () {
+    if ( ! WC()->session ) return;
+
+    $added = WC()->session->get( 'grg_sst_added_to_cart' );
+    if ( ! $added ) return;
+
+    WC()->session->set( 'grg_sst_added_to_cart', null );
+
+    // Alleen als we NIET op een productpagina zijn (anders doet AJAX het al)
+    if ( function_exists( 'is_product' ) && is_product() ) return;
+
+    $data = array(
+        'page_type'     => 'other',
+        'currency'      => get_woocommerce_currency(),
+        'added_to_cart' => $added,
+    );
+
+    echo '<script>window.grgWooData=' . wp_json_encode( $data ) . ';</script>';
+} );
+?>
+
+  === WAT WORDT ER GETRACKT ===
+
+  1. PRODUCTPAGINA (view_item)
+     Wanneer: bezoeker bekijkt een product
+     Data: product ID, naam, prijs, categorie, SKU
+
+  2. ADD TO CART (add_to_cart)
+     Wanneer: bezoeker klikt "In winkelwagen"
+     Werkt met: AJAX add-to-cart (standaard WooCommerce) + redirect add-to-cart
+     Data: product ID, naam, prijs, categorie, SKU
+
+  3. CHECKOUT (begin_checkout)
+     Wanneer: bezoeker opent de checkout pagina
+     Data: alle producten in de winkelwagen + totaal bedrag
+
+  4. AANKOOP (purchase)
+     Wanneer: bestelling afgerond (bedankpagina)
+     Data: order ID, totaal, BTW, verzendkosten, kortingscode,
+           alle producten met prijzen en aantallen,
+           klant email + telefoon (wordt server-side gehasht)
+     Deduplicatie: wordt maar 1x getrackt per sessie (voorkomt dubbelen bij page refresh)
+
+  === DOORGESTUURD NAAR ===
+
+  GA4 (Google Analytics 4):
+  - Events: view_item, add_to_cart, begin_checkout, purchase
+  - Items array met item_id, item_name, price, quantity, item_category
+  - Campaign data (utm_source, utm_medium, utm_campaign)
+  - gclid voor Google Ads attributie
+
+  Meta (Facebook/Instagram):
+  - Events: ViewContent, AddToCart, InitiateCheckout, Purchase
+  - contents array met id, quantity, item_price
+  - content_ids, content_type, num_items
+  - value, currency
+  - order_id voor deduplicatie
+  - fbc/fbp voor Meta Ads attributie
+  - Gehashte email/telefoon
+
+  === TEST LOKAAL ===
+
+  <script src="http://localhost:8000/js/grg-sst.js"
+          data-endpoint="http://localhost:8000/api/events"
+          data-site-token="JOUW_TOKEN"></script>
+  <script src="http://localhost:8000/js/grg-sst-woocommerce.js" defer></script>
+
+-->

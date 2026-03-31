@@ -3,69 +3,76 @@
 
 @section('content')
     <div class="max-w-2xl">
-        <h1 class="text-2xl font-bold mb-6">{{ isset($connector) ? 'Edit Connector' : 'Add Connector' }}</h1>
+        <div class="mb-8">
+            <h1 class="text-2xl/8 font-semibold text-white sm:text-xl/8">{{ isset($connector) ? 'Edit Connector' : 'Add Connector' }}</h1>
+            <p class="mt-2 text-sm/6 text-zinc-400">{{ isset($connector) ? 'Update connector configuration.' : 'Configure a new data connector.' }}</p>
+        </div>
 
         <form action="{{ isset($connector) ? route('admin.connectors.update', $connector) : route('admin.connectors.store') }}"
               method="POST"
-              class="bg-white shadow rounded-lg p-6 space-y-6"
+              class="space-y-8"
               x-data="connectorForm()">
             @csrf
             @if(isset($connector))
                 @method('PUT')
             @endif
 
-            <div>
-                <label for="name" class="block text-sm font-medium text-gray-700">Name</label>
-                <input type="text" name="name" id="name"
-                       value="{{ old('name', request()->query('name', $connector->name ?? '')) }}"
-                       class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border px-3 py-2">
-                @error('name') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+            <div class="grid gap-8 border-b border-white/10 pb-8">
+                <div class="grid gap-x-8 gap-y-6 sm:grid-cols-2">
+                    <div class="space-y-3">
+                        <label for="name" class="block text-sm/6 font-medium text-zinc-200">Name</label>
+                        <input type="text" name="name" id="name"
+                               value="{{ old('name', request()->query('name', $connector->name ?? '')) }}"
+                               class="block w-full rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-sm/6 text-white shadow-sm outline-none placeholder-zinc-500 focus:border-white/20 focus:ring-2 focus:ring-white/5">
+                        @error('name') <p class="mt-1 text-sm/6 text-red-400">{{ $message }}</p> @enderror
+                    </div>
+
+                    <div class="space-y-3">
+                        <label for="slug" class="block text-sm/6 font-medium text-zinc-200">Slug</label>
+                        <input type="text" name="slug" id="slug"
+                               value="{{ old('slug', request()->query('slug', $connector->slug ?? '')) }}"
+                               {{ isset($connector) ? 'readonly' : '' }}
+                               class="block w-full rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-sm/6 text-white shadow-sm outline-none placeholder-zinc-500 focus:border-white/20 focus:ring-2 focus:ring-white/5 {{ isset($connector) ? 'opacity-50' : '' }}">
+                        @error('slug') <p class="mt-1 text-sm/6 text-red-400">{{ $message }}</p> @enderror
+                    </div>
+                </div>
+
+                <div class="space-y-3">
+                    <label for="driver" class="block text-sm/6 font-medium text-zinc-200">Driver</label>
+                    <select name="driver" id="driver" x-model="driver" @change="updateSettingsFields()"
+                            class="block w-full rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-sm/6 text-white shadow-sm outline-none focus:border-white/20 focus:ring-2 focus:ring-white/5"
+                            {{ isset($connector) ? 'disabled' : '' }}>
+                        <option value="" class="bg-zinc-900">Select a driver...</option>
+                        @foreach($drivers as $fqcn => $label)
+                            <option value="{{ $fqcn }}" class="bg-zinc-900" {{ old('driver', request()->query('driver', $connector->driver ?? '')) === $fqcn ? 'selected' : '' }}>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    @if(isset($connector))
+                        <input type="hidden" name="driver" value="{{ $connector->driver }}">
+                    @endif
+                    @error('driver') <p class="mt-1 text-sm/6 text-red-400">{{ $message }}</p> @enderror
+                </div>
             </div>
 
-            <div>
-                <label for="slug" class="block text-sm font-medium text-gray-700">Slug</label>
-                <input type="text" name="slug" id="slug"
-                       value="{{ old('slug', request()->query('slug', $connector->slug ?? '')) }}"
-                       {{ isset($connector) ? 'readonly' : '' }}
-                       class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border px-3 py-2 {{ isset($connector) ? 'bg-gray-100' : '' }}">
-                @error('slug') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
-            </div>
-
-            <div>
-                <label for="driver" class="block text-sm font-medium text-gray-700">Driver</label>
-                <select name="driver" id="driver" x-model="driver" @change="updateSettingsFields()"
-                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border px-3 py-2"
-                        {{ isset($connector) ? 'disabled' : '' }}>
-                    <option value="">Select a driver…</option>
-                    @foreach($drivers as $fqcn => $label)
-                        <option value="{{ $fqcn }}" {{ old('driver', request()->query('driver', $connector->driver ?? '')) === $fqcn ? 'selected' : '' }}>{{ $label }}</option>
-                    @endforeach
-                </select>
-                @if(isset($connector))
-                    <input type="hidden" name="driver" value="{{ $connector->driver }}">
-                @endif
-                @error('driver') <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
-            </div>
-
-            <div id="settings-fields">
-                <h3 class="text-sm font-medium text-gray-700 mb-3">Settings</h3>
-                <div class="space-y-4">
+            <div class="border-b border-white/10 pb-8">
+                <h3 class="text-sm/6 font-medium text-zinc-200 mb-4">Settings</h3>
+                <div class="grid gap-x-8 gap-y-6 sm:grid-cols-2">
                     @foreach($settingsFields as $field => $rules)
-                        <div>
-                            <label for="settings_{{ $field }}" class="block text-sm font-medium text-gray-600">{{ $field }}</label>
+                        <div class="space-y-3">
+                            <label for="settings_{{ $field }}" class="block text-sm/6 font-medium text-zinc-400">{{ $field }}</label>
                             <input type="text" name="connector_settings[{{ $field }}]" id="settings_{{ $field }}"
                                    value="{{ old('connector_settings.' . $field, $connector->connector_settings[$field] ?? '') }}"
-                                   class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm border px-3 py-2">
-                            @error('connector_settings.' . $field) <p class="mt-1 text-sm text-red-600">{{ $message }}</p> @enderror
+                                   class="block w-full rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-sm/6 text-white shadow-sm outline-none placeholder-zinc-500 focus:border-white/20 focus:ring-2 focus:ring-white/5">
+                            @error('connector_settings.' . $field) <p class="mt-1 text-sm/6 text-red-400">{{ $message }}</p> @enderror
                         </div>
                     @endforeach
                 </div>
             </div>
 
-            <div class="flex items-center justify-between pt-4 border-t">
-                <a href="{{ route('admin.connectors.index') }}" class="text-sm text-gray-500 hover:text-gray-700">Cancel</a>
+            <div class="flex items-center justify-between">
+                <a href="{{ route('admin.connectors.index') }}" class="text-sm/6 font-medium text-zinc-400 hover:text-zinc-200">Cancel</a>
                 <button type="submit"
-                        class="inline-flex items-center px-4 py-2 bg-indigo-600 text-white text-sm font-medium rounded-md hover:bg-indigo-700">
+                        class="inline-flex items-center justify-center gap-2 rounded-lg bg-white px-3.5 py-2.5 text-sm/6 font-semibold text-zinc-950 shadow-sm hover:bg-zinc-200">
                     {{ isset($connector) ? 'Update' : 'Create' }} Connector
                 </button>
             </div>

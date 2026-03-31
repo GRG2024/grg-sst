@@ -22,6 +22,15 @@ class GA4Connector extends ConnectorBase
         $userData = $event->payload['user_data'] ?? [];
         $attribution = $event->payload['attribution']['last_touch'] ?? [];
 
+        // Strip Meta-specific fields that GA4 doesn't understand
+        unset(
+            $params['content_ids'],
+            $params['content_type'],
+            $params['content_name'],
+            $params['contents'],
+            $params['num_items']
+        );
+
         // Pass campaign params from attribution
         if (!empty($attribution['utm_source'])) {
             $params['campaign_source'] = $attribution['utm_source'];

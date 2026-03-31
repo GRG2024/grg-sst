@@ -9,7 +9,8 @@
 
 <!-- GRG SST Tracking Pixel -->
 <script src="https://YOUR-SST-DOMAIN.com/js/grg-sst.js"
-        data-endpoint="https://YOUR-SST-DOMAIN.com/api/events"></script>
+        data-endpoint="https://YOUR-SST-DOMAIN.com/api/events"
+        data-site-token="YOUR_SITE_TOKEN"></script>
 
 <!--
   Dat is alles! Het script doet automatisch:
@@ -27,7 +28,10 @@
   STAP 2: Vervang YOUR-SST-DOMAIN.com met je echte domein
           (na deployment op Laravel Forge)
 
-  STAP 3 (optioneel): Als je een formulier NIET wilt tracken,
+  STAP 3: Vervang YOUR_SITE_TOKEN met de site token uit de admin
+          (Admin > Sites > klik "Click to reveal" bij je site)
+
+  STAP 4 (optioneel): Als je een formulier NIET wilt tracken,
           voeg data-grg-ignore toe aan het form element:
 
           <form data-grg-ignore>...</form>
@@ -36,7 +40,8 @@
 
   Voor lokaal testen, gebruik:
   <script src="http://localhost:8000/js/grg-sst.js"
-          data-endpoint="http://localhost:8000/api/events"></script>
+          data-endpoint="http://localhost:8000/api/events"
+          data-site-token="JOUW_SITE_TOKEN_HIER"></script>
 
   === HANDMATIG EVENTS STUREN ===
 
