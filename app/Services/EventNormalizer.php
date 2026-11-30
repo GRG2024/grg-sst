@@ -52,7 +52,14 @@ class EventNormalizer
 
     private function hash(string $value): string
     {
-        return hash('sha256', strtolower(trim($value)));
+        $value = strtolower(trim($value));
+
+        // A sender that keeps the raw value to itself sends the SHA-256 already.
+        if (preg_match('/^[a-f0-9]{64}$/', $value) === 1) {
+            return $value;
+        }
+
+        return hash('sha256', $value);
     }
 
     private function detectSource(Request $request): string

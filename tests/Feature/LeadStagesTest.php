@@ -249,6 +249,21 @@ class LeadStagesTest extends TestCase
         $this->assertDatabaseCount('events', 3);
     }
 
+    public function test_an_email_that_arrives_hashed_is_not_hashed_again(): void
+    {
+        Queue::fake();
+        $site = $this->site();
+        $hash = hash('sha256', 'lead@example.com');
+
+        $this->postJson('/api/events', [
+            'event_name' => 'generate_lead',
+            'client_id' => 'GA1.1.123456789',
+            'user_data' => ['email' => $hash, 'phone' => strtoupper($hash)],
+        ], ['X-Site-Token' => $site->token])->assertStatus(202);
+
+        $this->assertSame(['email' => $hash, 'phone' => $hash], Event::first()->payload['user_data']);
+    }
+
     public function test_a_skipped_dispatch_is_recorded_and_raises_no_alert(): void
     {
         $site = $this->site();
