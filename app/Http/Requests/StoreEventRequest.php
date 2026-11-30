@@ -15,8 +15,9 @@ class StoreEventRequest extends FormRequest
     {
         return [
             'event_name' => ['required', 'string', 'max:255'],
+            'event_id' => ['nullable', 'string', 'max:64'],
             'client_id' => ['required', 'string', 'max:255'],
-            'source' => ['sometimes', 'string', 'in:gtm,pixel'],
+            'source' => ['sometimes', 'string', 'in:gtm,pixel,server'],
             'properties' => ['nullable', 'array'],
             'user_data' => ['nullable', 'array'],
             'user_data.email' => ['nullable', 'string'],

@@ -25,8 +25,18 @@ class GoogleAdsConnector extends ConnectorBase
         $gbraid = $userData['gbraid'] ?? $attribution['gbraid'] ?? null;
         $wbraid = $userData['wbraid'] ?? $attribution['wbraid'] ?? null;
 
-        // At least one click identifier is required
-        if (!$gclid && !$gbraid && !$wbraid) {
+        $conversionActionId = $this->conversionActionId($event->event_name, $settings);
+        if (!$conversionActionId) {
+            return DispatchResult::skipped("No conversion action set for {$event->event_name}.");
+        }
+
+        $userIdentifiers = array_values(array_filter([
+            isset($userData['email']) ? ['hashedEmail' => $userData['email']] : null,
+            isset($userData['phone']) ? ['hashedPhoneNumber' => $userData['phone']] : null,
+        ]));
+
+        // A click identifier or a hashed identifier is required
+        if (!$gclid && !$gbraid && !$wbraid && !$userIdentifiers) {
             return DispatchResult::failure(0, json_encode([
                 'error' => 'No gclid, gbraid, or wbraid found in event payload.',
             ]));
@@ -34,7 +44,7 @@ class GoogleAdsConnector extends ConnectorBase
 
         // Build conversion
         $conversion = [
-            'conversionAction' => "customers/{$customerId}/conversionActions/{$settings['conversion_action_id']}",
+            'conversionAction' => "customers/{$customerId}/conversionActions/{$conversionActionId}",
             'conversionDateTime' => $event->received_at->format('Y-m-d H:i:sP'),
             'conversionValue' => (float) ($properties['value'] ?? $properties['revenue'] ?? 0),
             'currencyCode' => strtoupper($properties['currency'] ?? 'EUR'),
@@ -51,9 +61,14 @@ class GoogleAdsConnector extends ConnectorBase
         }
 
         // Order ID for deduplication
-        $orderId = $properties['transaction_id'] ?? $properties['order_id'] ?? null;
+        $orderId = $properties['transaction_id'] ?? $properties['order_id'] ?? $event->external_id;
         if ($orderId) {
             $conversion['orderId'] = (string) $orderId;
+        }
+
+        // Enhanced conversions for leads: identifiers hashed by EventNormalizer
+        if ($userIdentifiers) {
+            $conversion['userIdentifiers'] = $userIdentifiers;
         }
 
         // Consent signal
@@ -105,12 +120,29 @@ class GoogleAdsConnector extends ConnectorBase
         return [
             'customer_id'          => ['required', 'string'],
             'conversion_action_id' => ['required', 'string'],
+            'qualified_conversion_action_id' => ['nullable', 'string'],
+            'won_conversion_action_id' => ['nullable', 'string'],
             'developer_token'      => ['required', 'string'],
             'oauth_client_id'      => ['required', 'string'],
             'oauth_client_secret'  => ['required', 'string'],
             'oauth_refresh_token'  => ['required', 'string'],
             'login_customer_id'    => ['nullable', 'string'],
         ];
+    }
+
+    /**
+     * A later stage of a lead only counts on a conversion action of its own:
+     * on the default one it would count the same lead twice.
+     */
+    private function conversionActionId(string $eventName, array $settings): ?string
+    {
+        $id = match ($eventName) {
+            'qualify_lead' => $settings['qualified_conversion_action_id'] ?? null,
+            'close_convert_lead' => $settings['won_conversion_action_id'] ?? null,
+            default => $settings['conversion_action_id'] ?? null,
+        };
+
+        return $id ?: null;
     }
 
     /**
