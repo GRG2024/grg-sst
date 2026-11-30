@@ -12,6 +12,7 @@ class Event extends Model
         'uuid',
         'site_id',
         'event_name',
+        'external_id',
         'client_id',
         'source',
         'payload',
