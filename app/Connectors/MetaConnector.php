@@ -9,6 +9,8 @@ class MetaConnector extends ConnectorBase
 {
     private const API_VERSION = 'v21.0';
 
+    private const LEAD_STAGES = ['qualify_lead', 'close_convert_lead'];
+
     public function send(Event $event): DispatchResult
     {
         $settings = $this->settings();
@@ -40,19 +42,28 @@ class MetaConnector extends ConnectorBase
     {
         $properties = $event->payload['properties'] ?? [];
         $userData = $event->payload['user_data'] ?? [];
+        $isLeadStage = in_array($event->event_name, self::LEAD_STAGES, true);
 
         $mapped = [
             'event_name' => $this->mapEventName($event->event_name),
             'event_time' => $event->received_at->timestamp,
-            'action_source' => 'website',
+            'action_source' => $isLeadStage ? 'system_generated' : 'website',
             'user_data' => $this->mapUserData($userData, $event),
         ];
+
+        if ($event->external_id) {
+            $mapped['event_id'] = $event->external_id;
+        }
 
         if (isset($properties['page_url'])) {
             $mapped['event_source_url'] = $properties['page_url'];
         }
 
         $customData = $this->mapCustomData($properties);
+        if ($isLeadStage) {
+            $customData['event_source'] = 'crm';
+            $customData['lead_event_source'] = $properties['lead_event_source'] ?? 'GRG SST';
+        }
         if (!empty($customData)) {
             $mapped['custom_data'] = $customData;
         }
@@ -74,6 +85,8 @@ class MetaConnector extends ConnectorBase
             'search' => 'Search',
             'add_to_wishlist' => 'AddToWishlist',
             'generate_lead' => 'Lead',
+            'qualify_lead' => 'QualifiedLead',
+            'close_convert_lead' => 'ConvertedLead',
             default => $name,
         };
     }
